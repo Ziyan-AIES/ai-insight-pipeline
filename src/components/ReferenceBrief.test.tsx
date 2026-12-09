@@ -2,6 +2,16 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { expect, it, vi } from 'vitest'
 import { ReferenceBrief } from './ReferenceBrief'
 const load = vi.fn()
+it('keeps the previous daily evidence when the latest review had no input', async () => {
+  const common = {period:'daily', generatedAt:'2026-12-09T10:00:00Z', coverageWarnings:[], cards:[]}
+  load.mockResolvedValueOnce([
+    {...common, end:'2026-12-09T09:00:00Z', itemCount:0},
+    {...common, end:'2026-12-08T09:00:00Z', itemCount:4, cards:[{title:'Previous evidence',body:'Available.',sources:[]}]},
+  ])
+  render(<ReferenceBrief />)
+  expect(await screen.findByText('Previous evidence')).toBeInTheDocument()
+  expect(screen.getByRole('status')).toHaveTextContent('Showing the previous briefing')
+})
 vi.mock('../supabase', () => ({ cloudConfigured: true, loadReferenceBriefs: (...args: unknown[]) => load(...args) }))
 it('switches briefing periods and keeps evidence with concise metadata', async () => {
   const common = { start:'2026-11-06T09:00:00Z', end:'2026-11-09T09:00:00Z', generatedAt:'2026-11-09T10:00:00Z', sampled:false, itemCount:3 }

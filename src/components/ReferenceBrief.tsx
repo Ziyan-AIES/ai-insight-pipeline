@@ -28,14 +28,19 @@ export function ReferenceBrief() {
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
   }, [])
-  const brief = briefs.find(row => row.period === period)
+  const latest = briefs.find(row => row.period === period)
+  const brief = briefs.find(row => row.period === period && (row.reviewedCount ?? row.itemCount) > 0)
+  const stale = brief && Date.now() - Date.parse(brief.end) > (period === 'daily' ? 36 : 216) * 3600000
   return <section className="reference-brief" aria-label="AI Takeaways">
     <header><div><span className="eyebrow">A quick read of the evidence</span><h2>AI Takeaways</h2></div>
       <div className="radar-window" role="group" aria-label="Briefing period">
         <button type="button" className={period === 'daily' ? 'active' : ''} onClick={() => setPeriod('daily')}>Daily Brief</button>
         <button type="button" className={period === 'weekly' ? 'active' : ''} onClick={() => setPeriod('weekly')}>Past week</button>
       </div></header>
-    {loading ? <p role="status">Loading briefing…</p> : error ? <p role="status">{error}</p> : !brief ? <p>No briefing published yet. Source collection and the evidence below remain available.</p> : <>
+    {!loading && !error && latest && latest !== brief && <p role="status">No articles were available for the latest review.{brief ? ' Showing the previous briefing.' : ''}</p>}
+    {loading ? <p role="status">Loading briefing…</p> : error ? <p role="status">{error}</p> : !brief ? (latest ? null : <p>No briefing published yet.</p>) : <>
+      {stale && latest === brief && <p>Latest available briefing covers the period ending {date(brief.end)}.</p>}
+      {'backfilled' in brief && brief.backfilled === true && <p>Backfilled through {date(brief.end)} · Based on available headlines and summaries. Some sources were unavailable.</p>}
       <p className="reference-brief-meta">Updated {date(brief.generatedAt)} · {brief.reviewedCount ?? brief.itemCount} collected articles reviewed</p>
       {brief.cards.length ? <div className="reference-brief-grid">{brief.cards.map((card, i) => <article key={i} className="reference-takeaway"><span className="reference-card-number">0{i + 1}</span><h3>{card.title}</h3><TakeawayBody body={card.body} bullets={card.bullets}/><details><summary>{card.sources.length} supporting article{card.sources.length === 1 ? '' : 's'}</summary><ul>{card.sources.map(source => <li key={source.id}><a href={source.url} target="_blank" rel="noreferrer">{source.title} </a></li>)}</ul></details></article>)}</div> : <p>The collected evidence does not yet support a shared theme across multiple developments.</p>}
     </>}
