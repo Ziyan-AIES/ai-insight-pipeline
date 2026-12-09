@@ -18,7 +18,24 @@ const rebuild = process.argv.includes('--rebuild-latest')
 const window = process.argv.includes('--weekly-only') ? null : replay ? { start: savedInputs.daily.start, end: savedInputs.daily.end } : rebuild && prior ? { start: prior.start, end: prior.end } : briefWindow(new Date(), prior?.end)
 const weekly = replay ? {start:savedInputs.weekly.start,end:savedInputs.weekly.end} : weeklyBriefWindow(new Date(), previous.map(row=>JSON.parse(row.lede)))
 if (!window && !weekly) { console.log('No new briefing window.'); process.exit(0) }
-const sources = replay ? savedInputs.daily.sources : await supabase('radar_sources?deleted_at=is.null&enabled=eq.true&select=id,name,last_success_at,last_error,feed_url,source_type')
+const readSources = () => supabase('radar_sources?deleted_at=is.null&enabled=eq.true&select=id,name,last_success_at,last_error,feed_url,source_type,connector_type,domain')
+let sources = replay ? savedInputs.daily.sources : await readSources()
+let recovered = false
+if (window && !replay && !rebuild) {
+  const { isAgentManagedSource, runRadarIngest } = await import('../netlify/functions/_radar.mjs')
+  const feeds = sources.filter(source => !isAgentManagedSource(source))
+  if (feeds.length && !feeds.some(source => Date.parse(source.last_success_at) >= Date.now() - 12 * 3600000)) {
+    console.warn('No successful Radar feed refresh in 12 hours. Running one recovery pass.')
+    try {
+      const result = await runRadarIngest()
+      console.log('Radar recovery:', result.inserted, 'inserted,', result.failed, 'failed sources')
+      sources = await readSources()
+      recovered = result.inserted > 0
+    } catch (error) {
+      console.warn('Radar recovery failed:', error.message)
+    }
+  }
+}
 const sourceIds = new Set(sources.map(s => s.id))
 const coverage = sources.filter(s => s.last_error || !s.last_success_at || +new Date(s.last_success_at) < +new Date(window?.end || weekly.end) - (s.source_type === 'official' && !s.feed_url ? 8 : 1) * 86400000).map(s => s.name)
 const snapshots = []
@@ -29,10 +46,14 @@ for (const period of ['daily', 'weekly']) {
   // Discovery time includes late-arriving evidence without rewriting its publication date.
   const discovery = `and(discovered_at.gte.${start},discovered_at.lt.${end})`
   const publication = `and(published_at.gte.${start},published_at.lt.${end})`
-  const filter = period === 'daily' ? `or=(${discovery},${publication})${rebuild ? '' : `&discovered_at=lt.${end}`}` : `published_at=gte.${start}&published_at=lt.${end}${rebuild ? '' : `&discovered_at=lt.${end}`}`
+  const filter = period === 'daily' ? `or=(${discovery},${publication})${rebuild || recovered ? '' : `&discovered_at=lt.${end}`}` : `published_at=gte.${start}&published_at=lt.${end}${rebuild ? '' : `&discovered_at=lt.${end}`}`
   const rows = (replay ? savedInputs[period].rows : await allRows(`radar_items?${filter}&select=id,source_id,title,summary,canonical_url,published_at,discovered_at,story_key,raw_metadata&order=published_at.desc,id.asc`)).filter(r => sourceIds.has(r.source_id))
   console.log(`Synthesizing ${period}: ${rows.length} collected articles; every batch will be reviewed.`)
   fs.mkdirSync('logs/reference-briefs', { recursive: true })
+  if (!rows.length) {
+    console.warn(`No input for ${period} through ${end}. Keeping previous briefing and cutoff. Sources with coverage warnings: ${coverage.length}/${sources.length}`)
+    continue
+  }
   fs.writeFileSync(`logs/reference-briefs/input-${period}.json`, JSON.stringify({ start, end: end, sources, rows }))
   const { cards, audit } = await synthesizeReference(rows, sources, cachedReason)
   fs.mkdirSync('logs/reference-briefs', { recursive: true })
@@ -42,6 +63,7 @@ for (const period of ['daily', 'weekly']) {
       reviewedCount: audit.reviewedCount, distinctCount: audit.distinctCount, excludedCount: audit.excludedCount, themeCount: audit.themes.length }), bullets: cards })
 }
 // Publish completed periods together; failed synthesis never advances the cutoff.
+if (!snapshots.length) throw new Error('No briefing published: zero articles in all due periods. Check Radar ingestion.')
 await supabase('editorial_readouts?on_conflict=period_type,period_key', { method: 'POST', headers: { prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(snapshots) })
 for (const row of snapshots) {
   const saved = await supabase(`editorial_readouts?period_key=eq.${encodeURIComponent(row.period_key)}&select=id`)
