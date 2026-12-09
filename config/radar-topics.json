@@ -1,5 +1,5 @@
 {
-  "reviewedAt": "2026-11-06",
+  "reviewedAt": "2026-12-01",
   "topics": [
     {
       "slug": "browser-agents",
@@ -11,8 +11,8 @@
     {
       "slug": "agent-orchestration",
       "label": "Multi-agent orchestration",
-      "description": "Systems that delegate tasks between multiple agents and coordinate their work.",
-      "pattern": "\\b(agent orchestration|multi-agent|agent-to-agent|agentic workflow|orchestrat(?:e|ion).{0,30}agents?)\\b",
+      "description": "Systems that delegate tasks between multiple agents and coordinate their work. A workflow alone does not establish coordination between agents.",
+      "pattern": "\\b(agent orchestration|multi-agent|agent-to-agent|agent teams?|shared context and coordination for (?:ai )?agents?|orchestrat(?:e|ion).{0,30}agents?)\\b",
       "group": "Agent systems"
     },
     {
@@ -296,7 +296,7 @@
       "group": "Models and media"
     }
   ],
-  "version": "2026-11",
+  "version": "2026-12",
   "reviewCadence": "monthly",
   "groups": [
     {
