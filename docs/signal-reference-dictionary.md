@@ -1,6 +1,6 @@
 # Signal Reference 词典
 
-版本：2026-11；复核：2026-11-06；维护：每月至少一次。共 42 个具体话题。
+版本：2026-12；复核：2026-12-01；维护：每月至少一次。共 42 个具体话题。
 
 ## 如何分级分类
 
@@ -12,7 +12,7 @@ AI coding agents 原名称 Autonomous software engineering：指能查看代码�
 
 ## 本次调整
 
-保留已有 40 个稳定 ID；新增 AI industrial robotics 与 Model efficiency and distillation。代理身份、权限和访问控制单独定义，避免与攻击防御混为一类。新邮件正文支持这些边界；newsletter 中推荐的旧文不能当成当天新闻。此次不会自动清除已有文章标签。
+收紧多代理编排的匹配边界。普通 agentic workflow 不再触发该话题；明确的代理团队或代理间共享上下文与协调可触发。保留全部话题 ID、排序权重和历史标签。
 
 ## Agent 系统 / Agent systems
 
@@ -25,8 +25,8 @@ AI coding agents 原名称 Autonomous software engineering：指能查看代码�
 ### Multi-agent orchestration
 
 - 稳定 ID：`agent-orchestration`
-- 定义与边界：Systems that delegate tasks between multiple agents and coordinate their work.
-- 匹配规则（不区分大小写）：`\b(agent orchestration|multi-agent|agent-to-agent|agentic workflow|orchestrat(?:e|ion).{0,30}agents?)\b`
+- 定义与边界：Systems that delegate tasks between multiple agents and coordinate their work. A workflow alone does not establish coordination between agents.
+- 匹配规则（不区分大小写）：`\b(agent orchestration|multi-agent|agent-to-agent|agent teams?|shared context and coordination for (?:ai )?agents?|orchestrat(?:e|ion).{0,30}agents?)\b`
 
 ### AI coding agents
 
